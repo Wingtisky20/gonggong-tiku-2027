@@ -1621,6 +1621,17 @@ body.in-quiz .tabbar {
   font-size: 1.0625rem;
 }
 
+.action-buttons {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: stretch;
+}
+
+.action-buttons .btn {
+  min-width: 0;
+}
+
 .summary {
   max-width: 680px;
   margin: 2vh auto 0;
@@ -3341,6 +3352,8 @@ body.in-quiz .toast {
     var actionButton = (submitted || studyMode)
       ? '<button class="btn btn-primary btn-block" type="button" data-action="next">' + (idx < total - 1 ? "下一题" : "查看本组结果") + '</button>'
       : '<button class="btn btn-primary btn-block" type="button" data-action="submit"' + (selected.length ? "" : " disabled") + '>提交答案</button>';
+    var previousButton = '<button class="btn btn-secondary" type="button" data-action="previous"' + (idx > 0 ? "" : " disabled") + '>上一题</button>';
+    var actionButtons = '<div class="action-buttons">' + previousButton + actionButton + '</div>';
     var instruction = (submitted || studyMode) ? "" : (q.t === "multi" ? "多选题 · 选齐后提交" : (isJudge ? "判断题 · 选择后提交" : "单选题 · 选择后提交"));
     var hint = submitted
       ? "已自动保存 · 解析可展开或收起"
@@ -3379,7 +3392,7 @@ body.in-quiz .toast {
       '<div class="action-bar">' +
         '<div class="action-inner">' +
           '<p class="action-hint">' + hint + '</p>' +
-          actionButton +
+          actionButtons +
         '</div>' +
       '</div>';
   }
@@ -3458,6 +3471,17 @@ body.in-quiz .toast {
     renderQuiz();
     window.scrollTo(0, 0);
     focusSummary();
+  }
+
+  function previousQuestion() {
+    var s = state.session;
+    if (!s || s.done || s.index <= 0) return;
+    s.index -= 1;
+    s.studyExpanded = true;
+    persist();
+    renderQuiz();
+    window.scrollTo(0, 0);
+    focusStem();
   }
 
   function focusStem() {
@@ -4021,6 +4045,8 @@ body.in-quiz .toast {
       submitCurrent();
     } else if (action === "next") {
       nextQuestion();
+    } else if (action === "previous") {
+      previousQuestion();
     } else if (action === "toggle-exp") {
       toggleExplanation(actionEl);
     } else if (action === "toggle-fav") {
