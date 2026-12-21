@@ -2977,19 +2977,21 @@ body.in-quiz .toast {
     });
   }
 
-  function startSingleWrong(id) {
+  function startSingleQuestion(id, kind) {
     var q = BY_ID.get(Number(id));
-    if (!q || !state.wrong[q.id]) {
-      showToast("这道题已经不在错题本里了");
+    var isWrong = kind === "wrong";
+    var exists = q && (isWrong ? !!state.wrong[q.id] : state.favorites.indexOf(q.id) >= 0);
+    if (!exists) {
+      showToast(isWrong ? "这道题已经不在错题本里了" : "这道题已经不在收藏里了");
       return;
     }
     guardNewPractice("开始单题练习？", "当前未完成的练习会被替换。单题界面默认显示答案和解析，也可以切换成刷题模式重做。", function () {
       buildSession({
         mode: "sequential",
-        source: "wrong",
+        source: isWrong ? "wrong" : "favorite",
         ids: [q.id],
         count: 1,
-        title: "错题单题练习",
+        title: isWrong ? "错题单题练习" : "收藏单题练习",
         studyMode: "study"
       });
     });
@@ -3686,7 +3688,7 @@ body.in-quiz .toast {
       state.favorites.push(id);
       btn.setAttribute("aria-pressed", "true");
       btn.setAttribute("aria-label", "取消收藏");
-      showToast("已收藏，可在“收藏”中重练");
+      showToast("已收藏，可在“收藏”中查看");
     }
     persist();
     updateNavCounts();
@@ -3701,7 +3703,7 @@ body.in-quiz .toast {
     var sub = $(isWrong ? "wrongSub" : "favSub");
     sub.textContent = isWrong
       ? "做错的题会自动加入，不会自动移出；只有点「移出错题本」才会移除。点击题目可进入单题练习。"
-      : "收藏的题会集中在这里，可随机或按顺序重练。";
+      : "收藏的题会集中在这里。点击题目可进入单题练习，也可以批量随机或按顺序重练。";
 
     if (!ids.length) {
       mount.innerHTML =
@@ -3719,19 +3721,13 @@ body.in-quiz .toast {
       var footerLeft = isWrong
         ? "答错 " + (state.wrong[id].n || 1) + " 次"
         : "已收藏";
-      var mainHtml = isWrong
-        ? (
-          '<button class="list-open" type="button" data-action="open-wrong" data-id="' + q.id + '" aria-label="打开第 ' + q.id + ' 题单题练习">' +
-            '<span class="list-meta">' + meta + '</span>' +
-            '<span class="list-stem">' + esc(q.stem) + '</span>' +
-            '<span class="list-answer"><span class="list-answer-label">正确答案：</span>' + esc(answerTextForList(q)) + '</span>' +
-            '<span class="list-open-hint">点击进入单题练习 ›</span>' +
-          '</button>'
-        )
-        : (
-          '<div class="list-meta">' + meta + '</div>' +
-          '<p class="list-stem">' + esc(q.stem) + '</p>'
-        );
+      var mainHtml =
+        '<button class="list-open" type="button" data-action="open-single" data-kind="' + kind + '" data-id="' + q.id + '" aria-label="打开第 ' + q.id + ' 题单题练习">' +
+          '<span class="list-meta">' + meta + '</span>' +
+          '<span class="list-stem">' + esc(q.stem) + '</span>' +
+          '<span class="list-answer"><span class="list-answer-label">正确答案：</span>' + esc(answerTextForList(q)) + '</span>' +
+          '<span class="list-open-hint">点击进入单题练习 ›</span>' +
+        '</button>';
       return (
         '<article class="list-card">' +
           mainHtml +
@@ -4157,8 +4153,8 @@ body.in-quiz .toast {
       showView(returnViewForSession(state.session));
     } else if (action === "start-list") {
       startFromList(actionEl.dataset.list, actionEl.dataset.mode);
-    } else if (action === "open-wrong") {
-      startSingleWrong(Number(actionEl.dataset.id));
+    } else if (action === "open-single") {
+      startSingleQuestion(Number(actionEl.dataset.id), actionEl.dataset.kind);
     } else if (action === "start-multi") {
       startMulti(Number(actionEl.dataset.multiCount), actionEl.dataset.mode);
     } else if (action === "remove-wrong") {
