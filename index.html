@@ -1218,6 +1218,7 @@ body.in-quiz .tabbar {
 
 .notes-list {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   gap: 10px;
 }
 
@@ -1235,10 +1236,34 @@ body.in-quiz .tabbar {
   gap: 7px;
 }
 
-.note-entry-time {
+.note-entry-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   margin-left: auto;
+}
+
+.note-entry-time {
   color: var(--muted);
   font-size: .72rem;
+}
+
+.note-entry-delete {
+  min-height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--muted);
+  font-size: .75rem;
+  cursor: pointer;
+}
+
+.note-entry-delete:hover {
+  border-color: var(--danger-line);
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .note-entry-stem {
@@ -1264,13 +1289,6 @@ body.in-quiz .tabbar {
   line-height: 1.7;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.note-entry-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
 }
 
 .empty-state {
@@ -4239,18 +4257,17 @@ body.in-quiz .toast {
               '<div class="notes-list">' +
                 group.items.map(function (entry) {
                   return (
-                    '<article class="note-entry">' +
+                    '<article class="note-entry" data-id="' + entry.q.id + '">' +
                       '<div class="note-entry-head">' +
                         '<span class="pill">题号 ' + entry.q.id + '</span>' +
                         '<span class="pill">' + TYPE_LABEL[entry.q.t] + '</span>' +
-                        (entry.note.updatedAt ? '<span class="note-entry-time">' + esc(formatRecordDate(entry.note.updatedAt)) + '</span>' : "") +
+                        '<div class="note-entry-side">' +
+                          (entry.note.updatedAt ? '<span class="note-entry-time">' + esc(formatRecordDate(entry.note.updatedAt)) + '</span>' : "") +
+                          '<button class="note-entry-delete" type="button" data-action="delete-note" data-id="' + entry.q.id + '">删除笔记</button>' +
+                        '</div>' +
                       '</div>' +
                       '<p class="note-entry-stem">' + esc(entry.q.stem) + '</p>' +
                       '<p class="note-entry-text">' + esc(entry.note.text) + '</p>' +
-                      '<div class="note-entry-actions">' +
-                        '<button class="btn btn-primary btn-small" type="button" data-action="open-note-question" data-id="' + entry.q.id + '">打开题目</button>' +
-                        '<button class="btn btn-secondary btn-small" type="button" data-action="delete-note" data-id="' + entry.q.id + '">删除笔记</button>' +
-                      '</div>' +
                     '</article>'
                   );
                 }).join("") +
@@ -5423,9 +5440,14 @@ body.in-quiz .toast {
           return;
         }
       }
-      var card = target.closest(".list-card, .note-entry, .history-item, .resume-card");
+      var noteEntry = target.closest(".note-entry");
+      if (noteEntry && !target.closest("button, a, input, textarea, select, label")) {
+        startFromNote(Number(noteEntry.dataset.id));
+        return;
+      }
+      var card = target.closest(".list-card, .history-item, .resume-card");
       if (card && !target.closest("button, a, input, textarea, select, label")) {
-        var cardAction = card.querySelector('[data-action="open-single"], [data-action="open-note-question"], [data-action="open-session"], [data-action="resume"]');
+        var cardAction = card.querySelector('[data-action="open-single"], [data-action="open-session"], [data-action="resume"]');
         if (cardAction) cardAction.click();
       }
       var multiCard = target.closest(".multi-card");
@@ -5450,8 +5472,6 @@ body.in-quiz .toast {
       clearAllPracticeRecords();
     } else if (action === "open-notes") {
       showView("notes");
-    } else if (action === "open-note-question") {
-      startFromNote(Number(actionEl.dataset.id));
     } else if (action === "delete-note") {
       removeNote(actionEl.dataset.id);
     } else if (action === "delete-note-current") {
