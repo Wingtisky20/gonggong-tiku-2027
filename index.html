@@ -1198,6 +1198,10 @@ body.in-quiz .tabbar {
   background: var(--surface);
 }
 
+.notes-group.expandable {
+  cursor: pointer;
+}
+
 .notes-group-head {
   display: flex;
   align-items: baseline;
@@ -1220,6 +1224,29 @@ body.in-quiz .tabbar {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   gap: 10px;
+}
+
+.notes-group-more-row {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+.notes-group-more {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--accent-ink);
+  font-size: .8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.notes-group-more:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .note-entry {
@@ -1287,8 +1314,15 @@ body.in-quiz .tabbar {
   color: #37423c;
   font-size: .88rem;
   line-height: 1.7;
-  white-space: pre-wrap;
+}
+
+.note-entry-text-clamp {
+  display: -webkit-box;
+  overflow: hidden;
   overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
 .empty-state {
@@ -3279,6 +3313,7 @@ body.in-quiz .toast {
   var confirmAction = null;
   var toastTimer = null;
   var noteSaveTimer = null;
+  var expandedNoteSections = Object.create(null);
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -4251,11 +4286,22 @@ body.in-quiz .toast {
       '<p class="notes-summary">共 ' + entries.length + ' 条笔记，按题目知识范围分类。</p>' +
       '<div class="notes-groups">' +
         groups.map(function (group) {
+          var isExpanded = !!expandedNoteSections[group.name];
+          var hasMore = group.items.length > 2;
+          var visibleItems = hasMore && !isExpanded ? group.items.slice(0, 2) : group.items;
+          var expandable = hasMore && !isExpanded;
+          var moreHtml = hasMore
+            ? '<div class="notes-group-more-row">' +
+                '<button class="notes-group-more" type="button" data-action="' + (isExpanded ? "collapse-notes" : "expand-notes") + '" data-section="' + esc(group.name) + '">' +
+                  (isExpanded ? "收起" : "查看全部 " + group.items.length + " 条") +
+                '</button>' +
+              '</div>'
+            : "";
           return (
-            '<section class="notes-group">' +
+            '<section class="notes-group' + (expandable ? ' expandable' : '') + '" data-section="' + esc(group.name) + '"' + (expandable ? ' data-expandable="1"' : '') + '>' +
               '<div class="notes-group-head"><h2>' + esc(group.name) + '</h2><span>' + group.items.length + ' 条</span></div>' +
               '<div class="notes-list">' +
-                group.items.map(function (entry) {
+                visibleItems.map(function (entry) {
                   return (
                     '<article class="note-entry" data-id="' + entry.q.id + '">' +
                       '<div class="note-entry-head">' +
@@ -4267,11 +4313,12 @@ body.in-quiz .toast {
                         '</div>' +
                       '</div>' +
                       '<p class="note-entry-stem">' + esc(entry.q.stem) + '</p>' +
-                      '<p class="note-entry-text">' + esc(entry.note.text) + '</p>' +
+                      '<p class="note-entry-text"><span class="note-entry-text-clamp">' + esc(entry.note.text) + '</span></p>' +
                     '</article>'
                   );
                 }).join("") +
               '</div>' +
+              moreHtml +
             '</section>'
           );
         }).join("") +
@@ -5432,6 +5479,12 @@ body.in-quiz .toast {
     if (!actionEl) {
       // Make single-primary-action cards fully clickable instead of leaving
       // dead "box" space around their small buttons.
+      var notesGroup = target.closest(".notes-group");
+      if (notesGroup && notesGroup.dataset.expandable === "1" && !target.closest(".note-entry, button, a, input, textarea, select, label")) {
+        expandedNoteSections[notesGroup.dataset.section] = true;
+        renderNotes();
+        return;
+      }
       var noteCard = target.closest(".note-card");
       if (noteCard && !target.closest("button, input, textarea, select, a, label")) {
         var noteInput = noteCard.querySelector("textarea");
@@ -5472,6 +5525,12 @@ body.in-quiz .toast {
       clearAllPracticeRecords();
     } else if (action === "open-notes") {
       showView("notes");
+    } else if (action === "expand-notes") {
+      expandedNoteSections[actionEl.dataset.section] = true;
+      renderNotes();
+    } else if (action === "collapse-notes") {
+      expandedNoteSections[actionEl.dataset.section] = false;
+      renderNotes();
     } else if (action === "delete-note") {
       removeNote(actionEl.dataset.id);
     } else if (action === "delete-note-current") {
