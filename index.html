@@ -3042,7 +3042,7 @@ body.in-quiz .toast {
                 <span class="quick-entry-meta"><b id="quickNotesCount">0</b> 条</span>
               </button>
             </div>
-            <p class="quick-entries-note">判断题专项自动收答错的判断题；笔记本按题目知识范围分类。</p>
+            <p class="quick-entries-note">判断题专项收录所有答案为「错误」的判断题；笔记本按题目知识范围分类。</p>
           </div>
 
           <div class="home-note">
@@ -3679,8 +3679,10 @@ body.in-quiz .toast {
     return state.favorites.filter(isValidId).slice().reverse();
   }
 
-  function judgeWrongIds() {
-    return wrongIds().filter(function (id) { return BY_ID.get(id).t === "judge"; });
+  function judgeFalseIds() {
+    return ALL.filter(function (q) { return q.t === "judge" && q.ans === "B"; })
+      .map(function (q) { return q.id; })
+      .sort(function (a, b) { return a - b; });
   }
 
   function correctOriginalIndexes(q) {
@@ -3896,9 +3898,9 @@ body.in-quiz .toast {
   }
 
   function startFromList(kind, mode) {
-    var ids = kind === "wrong" ? wrongIds() : (kind === "judge" ? judgeWrongIds() : favoriteIds());
+    var ids = kind === "wrong" ? wrongIds() : (kind === "judge" ? judgeFalseIds() : favoriteIds());
     if (!ids.length) {
-      showToast(kind === "wrong" ? "错题本是空的" : (kind === "judge" ? "还没有答错的判断题" : "还没有收藏题目"));
+      showToast(kind === "wrong" ? "错题本是空的" : (kind === "judge" ? "还没有答案为错误的判断题" : "还没有收藏题目"));
       return;
     }
     guardNewPractice("开始新的练习？", "当前未完成的练习会被替换。", function () {
@@ -3915,10 +3917,12 @@ body.in-quiz .toast {
   function startSingleQuestion(id, kind) {
     var q = BY_ID.get(Number(id));
     var isJudge = kind === "judge";
-    var isWrong = kind === "wrong" || isJudge;
-    var exists = q && (isWrong ? !!state.wrong[q.id] : state.favorites.indexOf(q.id) >= 0);
+    var isWrong = kind === "wrong";
+    var exists = q && (isJudge
+      ? q.t === "judge" && q.ans === "B"
+      : (isWrong ? !!state.wrong[q.id] : state.favorites.indexOf(q.id) >= 0));
     if (!exists) {
-      showToast(isWrong ? "这道题已经不在错题本里了" : "这道题已经不在收藏里了");
+      showToast(isJudge ? "这道题不在判断题专项里了" : (isWrong ? "这道题已经不在错题本里了" : "这道题已经不在收藏里了"));
       return;
     }
     guardNewPractice("开始单题练习？", "当前未完成的练习会被替换。单题界面默认显示答案和解析，也可以切换成刷题模式重做。", function () {
@@ -4345,7 +4349,7 @@ body.in-quiz .toast {
     renderSetupChips();
     updateHomeControls();
     $("quickMultiCount").textContent = String(ALL.filter(function (q) { return q.t === "multi"; }).length);
-    $("quickJudgeCount").textContent = String(judgeWrongIds().length);
+    $("quickJudgeCount").textContent = String(judgeFalseIds().length);
     $("quickNotesCount").textContent = String(noteEntries().length);
     if (META.needsReview > 0) {
       $("bankNote").textContent = "已识别 " + META.identifiedTotal + " 题，其中 " + META.practiceTotal + " 题可正常练习。" + META.needsReview + " 题仍需校对，已从练习中排除。";
@@ -4922,21 +4926,21 @@ body.in-quiz .toast {
   function renderList(kind) {
     var isFav = kind === "fav";
     var isJudge = kind === "judge";
-    var isWrong = kind === "wrong" || isJudge;
-    var ids = kind === "wrong" ? wrongIds() : (isJudge ? judgeWrongIds() : favoriteIds());
+    var isWrong = kind === "wrong";
+    var ids = kind === "wrong" ? wrongIds() : (isJudge ? judgeFalseIds() : favoriteIds());
     var mount = $(isFav ? "favMount" : (isJudge ? "judgeMount" : "wrongMount"));
     var sub = $(isFav ? "favSub" : (isJudge ? "judgeSub" : "wrongSub"));
     sub.textContent = isFav
       ? "收藏的题会集中在这里。点击题目可进入单题练习，也可以批量随机或按顺序重练。"
       : (isJudge
-        ? "只收答错的判断题，不按小类划分；答对后不会自动移出，点「移出错题本」才会移除。"
+        ? "这里收录题库中所有标准答案为「错误」的判断题，不按知识范围再分类。点击题目可进入单题练习，也可以批量随机或按顺序重练。"
         : "做错的题会自动加入，不会自动移出；只有点「移出错题本」才会移除。点击题目可进入单题练习。");
 
     if (!ids.length) {
       mount.innerHTML =
         '<div class="empty-state">' +
-          '<strong>' + (isFav ? "还没有收藏题目" : (isJudge ? "还没有答错的判断题" : "错题本是空的")) + '</strong>' +
-          '<p>' + (isFav ? "刷题时点题目右上角的星标，就能把题目收藏到这里。" : (isJudge ? "刷题时答错的判断题会自动收进来，之后需要手动移出。" : "刷题时答错的题会自动收进来，之后需要手动移出。")) + '</p>' +
+          '<strong>' + (isFav ? "还没有收藏题目" : (isJudge ? "还没有答案为错误的判断题" : "错题本是空的")) + '</strong>' +
+          '<p>' + (isFav ? "刷题时点题目右上角的星标，就能把题目收藏到这里。" : (isJudge ? "题库里暂时没有符合条件的内容。" : "刷题时答错的题会自动收进来，之后需要手动移出。")) + '</p>' +
           '<button class="btn btn-primary" type="button" data-nav="home">去刷题</button>' +
         '</div>';
       return;
@@ -4947,7 +4951,7 @@ body.in-quiz .toast {
       var meta = '<span class="pill">题号 ' + q.id + '</span><span class="pill">' + esc(q.sec) + '</span><span class="pill pill-type">' + TYPE_LABEL[q.t] + '</span>';
       var footerLeft = isFav
         ? "已收藏"
-        : "答错 " + (state.wrong[id].n || 1) + " 次";
+        : (isJudge ? "" : "答错 " + (state.wrong[id].n || 1) + " 次");
       var mainHtml =
         '<button class="list-open" type="button" data-action="open-single" data-kind="' + kind + '" data-id="' + q.id + '" aria-label="打开第 ' + q.id + ' 题单题练习">' +
           '<span class="list-meta">' + meta + '</span>' +
@@ -4955,13 +4959,16 @@ body.in-quiz .toast {
           '<span class="list-answer"><span class="list-answer-label">正确答案：</span>' + esc(answerTextForList(q)) + '</span>' +
           '<span class="list-open-hint">点击进入单题练习 ›</span>' +
         '</button>';
+      var footerHtml = isJudge
+        ? ""
+        : '<div class="list-footer">' +
+            '<span>' + footerLeft + '</span>' +
+            '<button class="list-remove" type="button" data-action="' + (isFav ? "remove-fav" : "remove-wrong") + '" data-id="' + q.id + '">' + (isFav ? "取消收藏" : "移出错题本") + '</button>' +
+          '</div>';
       return (
         '<article class="list-card">' +
           mainHtml +
-          '<div class="list-footer">' +
-            '<span>' + footerLeft + '</span>' +
-            '<button class="list-remove" type="button" data-action="' + (isFav ? "remove-fav" : "remove-wrong") + '" data-id="' + q.id + '">' + (isFav ? "取消收藏" : "移出错题本") + '</button>' +
-          '</div>' +
+          footerHtml +
         '</article>'
       );
     }).join("");
@@ -4994,12 +5001,8 @@ body.in-quiz .toast {
     }
     persist();
     updateNavCounts();
-    if (kind === "wrong") {
-      if (currentView === "judge") renderJudge();
-      else renderWrong();
-    } else {
-      renderFav();
-    }
+    if (kind === "wrong") renderWrong();
+    else renderFav();
   }
 
   /* ---------- Stats ---------- */
